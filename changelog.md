@@ -1,3 +1,17 @@
+## v2.9（内置 LSPosed v4.14 + 原生杜比 v1.5）
+
+### 彻底修复双击亮屏与磁吸皮套翻盖无法自动触发人脸识别
+- **双击亮屏自动触发人脸识别修复**：
+  - 根因定位：联想联咏触控驱动 `nt36532_ts.ko` 双击上报 `EV_KEY 143`（设备名 `NVTCapacitiveTouchScreen`），而 OriginOS `VivoSmartwakeKeyHandler` 硬编码只认 `vivo_ts` 导致放行落回 AOSP `android.policy:KEY`，经 `VivoNotifierImpl` 折叠为默认唤醒码 `10 (OTHER)`，惨遭 `SystemUI` 硬编码 12 项亮屏人脸白名单拦截（因此此前仅按电源键或上滑密码页可扫人脸）；
+  - 精准修复：在 `system_server` `PhoneWindowManager.wakeUpFromWakeKey(KeyEvent)` 增设内置触控屏四重门禁（`KEYCODE_WAKEUP` + `scanCode=143` + 内置 `NVTCapacitiveTouchScreen` + `isKeyEventForCurrentUser`），直接发送与原厂同源的 `double-tap` 唤醒标识（贯通 `51 -> 11 VIVO_DOUBLE_CLICK`），双击亮屏 **10ms 内秒拉人脸解锁**；
+  - 安全与零副作用：刻意不伪装 `vivo_ts`（彻底规避手机专属 200ms 阻塞等待、横屏倒置误吞唤醒与缺失听筒距离传感器误判），反射异常自动回退原 AOSP 亮屏绝不黑屏，外接键盘 Wake 键与通知亮屏零误触，休眠零额外耗电。
+- **磁吸皮套翻盖亮屏自动触发人脸识别修复**：
+  - 将 `HallSmartCoverHook` 开盖唤醒标识升级为 vivo 原生 `android.server.power:onHallSensorOpen`（贯通 `64 -> 24 VIVO_HOLSTER`），在「合盖+开盖」模式下翻盖亮屏即刻自动拉起人脸解锁（完整保留「仅合盖息屏 / 关闭」防磁吸支架误触模式）。
+
+### 保留项
+- 完整保留 `v2.8.13` 及以前全部功能与修复（WebUI 直驱供电自定义起始电量阈值 `20%~80%` 即时热切与防抖补电、后台活跃播歌免 PEM/RMS 静默强杀、游戏魔盒空壳精简、PUBGM 国际服等全外服游戏满血自动调度、手机版 QQ 音乐后台切歌与原子随身听流畅度三连治、原生「智能亮屏熄屏」方案 A 联动、满血智能切换刷新率、电池/控制中心/魔盒全 6 档调度联动、联咏 NT36532 硬件游戏触控、0.82s 关机动画与零 `/data` 卸载占用、B 站平行视界高刷、杜比热切旁路与蓝牙原厂调音、8GB 零 `swapoff` ZRAM、卸载零软重启、酷安/相册 UltraHDR 零爆闪、横屏零爆音、vivo 互传 160MHz 同频 SCC、14 路蓝牙无损音量曲线与通信共享加固等）。
+
+---
 ## v2.8.13（内置 LSPosed v4.13 + 原生杜比 v1.5）
 
 ### 直驱供电自定义起始电量阈值与后台活跃播歌防静默强杀加固
