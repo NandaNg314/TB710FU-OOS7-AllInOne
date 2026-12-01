@@ -1,3 +1,26 @@
+## v2.9.1（内置 LSPosed v4.15 + 原生杜比 v1.6）
+
+### 彻底修复息屏待机亏电、后台放歌发热/卡顿与关闭杜比后反复拉活
+- **息屏待机防杀精准分治（根治半天待机亏电 & 国产 App 静音白音频自活）**：
+  - `BypassAndPerfHook v4.15` 对 `SPSGuard`（`forceStopPackageWithoutCancelNotification`）、`VivoAmsImpl.forceStopPackageByRms` 与 `VivoBringupController` 按亮屏与息屏持续时长（基于计入 Deep Sleep 的 `SystemClock.elapsedRealtime()`）精准分治；
+  - 息屏持续 `>= 3 分钟` 后放行 PEM 后台高耗电与静音白音频查杀，不再替 QQ / 微信 / 电商 / 资讯等 App 吞掉强杀；同时仅对真正在活跃播歌的主流音乐 / 播客 / 听书 App（暂停即退出保护集）继续保留免杀护盾，兼顾整夜冰凉待机与息屏听歌不断连。
+- **6 核 SM8650Q 后台放歌发热 / 卡顿根治（WALT SBT 彻底避让 `cpu3` 硬中断）**：
+  - 实机定位高通 `ipcc_0`（ADSP / 蓝牙通信）、`ufshcd`、`dwc3` 等核心硬件 IRQ 均落在 `cpu3`，原厂 `sched_sbt_pause_cpus=24 (cpu3-4)` 会导致后台播放期间频繁触发 `halt_cpus` 抖动并推高三集群频点；
+  - 在 `post-fs-data.sh` 提前于高通 `kernel-post-boot` 抢锁 `write-once` 节点 `sched_sbt_pause_cpus=0x10 (16，仅 cpu4)` 永久保护 `cpu3`；日常 Mode 0 停用 SBT（`sched_sbt_enable=0`），省电 Mode 4 启用 SBT 也仅暂停无硬中断的 `cpu4`；同时上调后台 `background/system-background` `uclamp.max` `45 -> 60`、`l-background` `35 -> 45`，真机实测连续蓝牙播放 `0` 次 `underrun`、显著降温省电。
+- **修复关闭杜比后每 20 秒重复冷启 Bug**：
+  - `DolbyService v1.6` 在切换开关时携带 API 34+ `BroadcastOptions.setShareIdentityEnabled(true)` 向 `system_server` 发送 `STATE_SYNC` 广播同步用户真实意图，仅在用户开启杜比、处于杜比管线且存在活跃媒体流时才按需保活；手动关闭杜比后彻底静默零诈尸，并补齐 Direct Boot 未解锁前门禁与 `startForegroundServiceAsUser(User 0)` 消除开机警告。
+
+### 新增可选开关（WebUI 自由按需配置，默认保持原稳态）
+- **可选：原生省电 Offload 音频引擎模式（重启生效，默认：杜比全景声）**：
+  - 切至「原生省电 Offload」重启后不挂载软件 `libswdap.so` 与 `audio_effects_dap.xml`，恢复外放与有线耳机高通 ADSP 压缩硬件卸载并零软件杜比 CPU 占用；
+  - 全模式永久保持 `persist.bluetooth.a2dp_offload.disabled=true` 确保蓝牙 LHDC V5 / AAC / BT SCO 通话 100% 有声；通过开机纯内存只读属性 `ro.tb710.audio_engine` 统一驱动杜比 App、快捷磁贴、WebUI 与 `service.sh`，消除未重启前状态分裂。
+- **可选：原子工作台强制开启质感模糊（实验 · 即时热生效，默认：关闭）**：
+  - 新增 `WorkbenchBlurHook`（`ThreadLocal` 精准作用域隔离），按需热解锁 OriginOS 7 平板进入原子工作台时系统硬编码关闭的 6 处实时模糊（通知栏、下拉面板、控制中心、原子岛、音量条与智能侧边栏），支持拨动开关即时热刷通知栏、控制中心（`EffectSystemStateManager`）与侧边栏，关闭即恢复原厂多窗省电策略。
+
+### 保留项
+- 完整保留 `v2.9` 及以前全部功能与修复（双击亮屏与磁吸皮套翻盖原生人脸解锁、WebUI 直驱供电自定义电量阈值 `20%~80%`、游戏魔盒空壳精简、PUBGM 国际服等全外服游戏自动调度、手机版 QQ 音乐后台切歌与原子随身听三连治、原生「智能亮屏熄屏」方案 A 联动、满血智能切换刷新率、电池/控制中心/魔盒全 6 档调度联动、联咏 NT36532 硬件游戏触控、0.82s 关机动画与零 `/data` 卸载占用、B 站平行视界高刷、杜比蓝牙/外放热切换、15~150 级音量自由定制、ZRAM 零 `swapoff` 与全量核心包防偷更护盾）。
+
+---
 ## v2.9（内置 LSPosed v4.14 + 原生杜比 v1.5）
 
 ### 彻底修复双击亮屏与磁吸皮套翻盖无法自动触发人脸识别
