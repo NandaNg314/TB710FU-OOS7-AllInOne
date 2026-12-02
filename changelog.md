@@ -1,3 +1,23 @@
+## v2.9.2（内置 LSPosed v4.16 + 原生杜比 v1.6）
+
+### 原子工作台高级质感模糊全场景补齐
+- **修复控制中心 2x2 原子随身听无模糊**：
+  - 根因定位：`VivoMusicMixCard.apk`（`j2.B.b`）未走 `SystemUIPlugin`，而是独立读取 `vivo_multi_task_mode` 在原子工作台下主动清除玻璃材质；同时 `v2.9.1` 插件 `ClassLoader` 捕获器在挂载 `SystemUIPlugin` 后提前短路，导致后续动态加载的 `VivoMusicMixCard` 与 `ConnectCenterPlugin` 漏挂；
+  - 精准修复：升级为「`PluginInstance.sClassLoaders` 存量回扫 + `PluginFactory.createClassLoader` + `BaseDexClassLoader`」三通道独立标志位挂载（零新增 `xposed_scope`），补齐 2x2 原子随身听模糊与热刷新。
+- **同步补齐 3 处控制中心 / 通知栏同源工作台模糊死角**：
+  - 控制中心顶部「设置 / 编辑」圆形按钮与编辑页顶部按钮（`VivoSuperQSHeader.updateIconBg$1`、`VivoSuperQSEditHeader.updateIconBg`）；
+  - 控制中心「连接中心 / 互联设备」胶囊卡片（`ConnectCenterPlugin.apk :: c1.n0.r`）；
+  - 悬浮横幅与展开态通知背景（`NotificationBackgroundView.isVisibleType`）；
+  - 采用零装箱 `ThreadLocal<int[]>` 嵌套计数与 `isAttachedToWindow()` 热刷新守卫，关闭开关 100% 保持原厂纯色省电策略。
+
+### 息屏静音音轨 `AudioMix` 看门狗（精准防 B 站等客户端静音白音频待机亏电）
+- **静音音轨源头过滤**：`BypassAndPerfHook` 的 `sActiveMediaUids` 叠加 `AudioPlaybackConfiguration.isMuted()` 校验，任何静音态音轨（含系统整体静音）均无法骗取活跃播歌免杀或自启放行。
+- **事件驱动零轮询精准兜底**：仅在真实息屏（`PowerManager.isInteractive() == false`）持续 `>= 5 分钟` 后，若二次实时快照复核确认某三方 App 连续 `>= 90 秒` 保持 `PLAYER_STATE_STARTED` 且被客户端静音（`MUTED_BY_CLIENT_VOLUME` / `VOLUME_SHAPER`）同时无任何有声音轨，精准执行 `forceStopPackageAsUser` 释放 `AudioMix` 唤醒锁；亮屏立即取消全部挂起任务、零额外唤醒耗电，完全不影响息屏听歌 / 有声播客、通话 / 闹钟与微信 / QQ 消息。
+
+### 保留项
+- 完整保留 `v2.9.1` 及以前全部功能与修复（息屏待机防杀精准分治、6 核 WALT SBT 避让 `cpu3` 硬中断、关闭杜比防重复拉活、可选原生省电 Offload 音频引擎、双击亮屏与磁吸皮套翻盖原生人脸解锁、直驱供电自定义电量阈值 `20%~80%`、游戏魔盒空壳精简与外服游戏自动调度、手机版 QQ 音乐与原子随身听三连治、原生智能亮屏熄屏联动、满血智能切换刷新率、0.82s 关机动画与零 `/data` 占用等）。
+
+---
 ## v2.9.1（内置 LSPosed v4.15 + 原生杜比 v1.6）
 
 ### 彻底修复息屏待机亏电、后台放歌发热/卡顿与关闭杜比后反复拉活
