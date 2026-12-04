@@ -1,6 +1,24 @@
 > **【最终版·纯公益免费】**本移植包与模块永久免费，并非付费包，原包自带教程与一键刷入脚本。如果你是花钱获取的说明已被骗；如觉得好用想支持，欢迎向作者本人自愿赞赏，感谢支持！
 
-## v2.9.5（内置 LSPosed v4.18 + 原生杜比 v1.6）
+## v2.9.6（内置 LSPosed v4.19 + 原生杜比 v1.6）
+
+### 1. USB MTP 连接电脑空文件夹 / 模式切换卡死根治
+- **根因定位（双层机制叠加）**：
+  1. OriginOS 7 `VivoUsbUtils.shouldStartMtpServer()` 在 `charging` / `charging,adb` 态硬编码返回 `true`，导致仅充电时 `USB_STATE` 携带 `is_connected_whitelist_device=true` 提前拉起 0 存储僵尸 `MtpServer` 占死静态单例 `sServerHolder`，切换至文件传输（MTP）时又因抢跑广播污染 `disable_storage=true` 且撞上 `Cannot launch second MTP server.`，引发电脑端空白文件夹；
+  2. `/dev/usb-ffs/mtp` 与 `/dev/usb-ffs/ptp` 均以 `no_disconnect=1` 挂载且 `MtpService.onDestroy()` 不释放 `sServerHolder`，在 `PTP ↔ MTP` 直接/快切或车机互联切回时旧线程死卡原端点导致新模式失灵。
+- **双层闭环修复（新增 `UsbMtpFixHook`，自动同步 `com.android.mtp` 作用域）**：
+  - `system_server` 侧（Layer 1）：在 `VivoUsbHandlerImpl.updateUsbStateBroadcastParameter` 清除非车机互联场景下的 `is_connected_whitelist_device` 与连带 `should_start_special_mode`，杜绝充电/锁屏态预启僵尸；在 `UsbHandlerLegacy.trySetEnabledFunctions` / `UsbHandlerHal.setEnabledFunctions` 拦截 `PTP ↔ MTP` 直接/快切与车机互联切回，先解绑 `mMtpServiceConnection` 并 `stopServiceAsUser` 清空 `deliveredStarts` 再释放旧进程，彻底规避 `START_REDELIVER_INTENT` 崩溃重启循环；常规「仅充电 ↔ MTP」切换不触碰 `android.process.media`。
+  - `com.android.mtp` 侧（Layer 2）：`startServer` 仅在同用户、同模式下无损热恢复 `MtpDatabase.mServer` 并热补挂缺失存储卷；`onDestroy` 后 1500ms 若遇 `no_disconnect=1` 残留占用，先异步核查 `DownloadProvider`（`status=192`）无活跃下载后再清理，保护后台下载任务。
+  - 真机 + Windows 端实测通过：冷重启零僵尸、仅充电 ↔ MTP 连续切换、`MTP → PTP → 直切 MTP`、`PTP → 仅充电 → MTP` 以及 Windows 端真实写入/读回/删除全通，崩溃重启 `0` 次。
+
+### 2. 完全交还系统「开发者选项 → 默认 USB 配置」并进一步降低待机耗电
+- 彻底移除旧版强切与每 2s/30s 轮询的 `boot/mtp-guard.sh` 与 `boot/usb-mtp-adb.sh`（升级时自动清理旧进程与残留日志），完全遵循系统原生 `UsbDeviceManagerPrefs.xml` 默认 USB 偏好设置。
+- 实测 MTP 与仅充电静置态均 0 新增 WakeLock、0 周期 Alarm，且消除了充电态偷启 `MtpService` 与旧轮询守护，净减少后台耗电。
+
+### 保留项
+- 完整保留 `v2.9.5` 及以前全部功能与修复（原生 NTFS U 盘即插即用、内置主屏原生杜比视界与 `dvs-aidl-service` 零崩溃补丁、WebUI 自选原厂机型伪装 `Lenovo TB710FU`、长时间休眠自动关蓝牙 & 唤醒秒开、`1×2`/`2×1` 大文件夹拖动缩放、原子工作台全场景高级质感模糊、息屏静音音轨看门狗、6 核 WALT SBT 避让 `cpu3`、可选原生省电 Offload 音频引擎、双击亮屏与磁吸皮套翻盖原生人脸解锁、直驱供电自定义电量阈值等）。
+
+---## v2.9.5（内置 LSPosed v4.18 + 原生杜比 v1.6）
 
 ### 1. 原生 NTFS U 盘即插即用全链路修复（零系统文件改动）
 - **根因定位（SELinux 双层阻断）**：
