@@ -1,5 +1,17 @@
 > **【最终版·纯公益免费】**本移植包与模块永久免费，并非付费包，原包自带教程与一键刷入脚本。如果你是花钱获取的说明已被骗；如觉得好用想支持，欢迎向作者本人自愿赞赏，感谢支持！
 
+## v2.9.5（内置 LSPosed v4.18 + 原生杜比 v1.6）
+
+### 1. 原生 NTFS U 盘即插即用全链路修复（零系统文件改动）
+- **根因定位（SELinux 双层阻断）**：
+  1. OriginOS 7 `system_ext` 将 `/system/bin/mount.ntfs`（`ntfs-3g 2022.5.17`）标记为 vivo 专有类型 `vivo_fsck_exec`，而联想 ZUXOS `vendor` 策略缺失对应规则，导致 `vold` 在 `Ntfs::IsSupported()` 中 `access(..., X_OK)` 直接被拒，报 `unsupported filesystem ntfs`（弹窗提示 U 盘不受支持/需格式化）；
+  2. 放行执行后，`libfuse-lite.so` 的 `fusermount()` 挂载 `fuseblk` 后调用 `setgroups(0, NULL)` 清理 `vold` 的附加组 `reserved_disk`，又被 SELinux 拒绝 `vold -> vold capability { setgid }`，导致 `mount.ntfs` 返回退出码 `21`（`Mount failed (code 21)`）。
+- **最小权限修复**：在 `sepolicy.rule` 新增 5 条最小权限规则（`vold -> vivo_fsck_exec` 只读与原域执行、`vold -> vold capability { setgid setuid }`、`vold / fsck_untrusted -> vold_device` 块设备 `BLKROGET (0x125e)` / `BLKBSZSET (0x1271)` ioctl、`dontaudit fsck_untrusted fuse_device chr_file getattr`），不放宽无关系统权限；实测严格 SELinux `Enforcing` 下冷启后 `fsck.ntfs -b -d` → `mount.ntfs (fuseblk)` → `FuseDaemon (fuse-bpf + passthrough)` 挂载 `/storage/<UUID>`、中文文件名及大文件读写校验、非 root 读写与卸载清理全部通过。
+
+### 保留项
+- 完整保留 `v2.9.4` 及以前全部功能与修复（内置主屏原生杜比视界与 `dvs-aidl-service` 零崩溃补丁、WebUI 自选原厂机型伪装 `Lenovo TB710FU`、长时间休眠自动关蓝牙 & 唤醒秒开、`1×2`/`2×1` 大文件夹拖动缩放、原子工作台全场景高级质感模糊、息屏静音音轨看门狗、6 核 WALT SBT 避让 `cpu3`、可选原生省电 Offload 音频引擎、双击亮屏与磁吸皮套翻盖原生人脸解锁、直驱供电自定义电量阈值等）。
+
+---
 ## v2.9.4 最终封版（内置 LSPosed v4.18 + 原生杜比 v1.6）
 
 ### 1. 内置主屏原生杜比视界（Dolby Vision）全通路修复
