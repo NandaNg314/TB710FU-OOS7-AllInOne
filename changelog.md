@@ -1,5 +1,18 @@
 > **【最终版·纯公益免费】**本移植包与模块永久免费，并非付费包，原包自带教程与一键刷入脚本。如果你是花钱获取的说明已被骗；如觉得好用想支持，欢迎向作者本人自愿赞赏，感谢支持！
 
+## v2.9.8（内置 LSPosed v4.21 + 原生杜比 v1.6）
+
+### 1. 根治相册编辑页（`FilterShowActivity`）整屏发黄与背光飙升至 4095
+- **根因定位**：`VivoGallery` 相册编辑页（`com.vivo.photoeditormodule.FilterShowActivity`）在 `onCreate()` 尚未判断图片是否为 HDR 时即无条件调用 `BitmapColorHelper.setHDRMode(this)` → `window.setColorMode(COLOR_MODE_HDR)`，导致即使编辑普通 SDR 截图也会产生全屏扩展 HDR 图层（`numHdrLayers=1, desiredRatio=1.00`）；命中原 `HdrBrightnessFixHook` v4.8 UltraHDR `5.0x` 兜底后引发背光 1 秒内狂飙至 `4095`、SDR 画布被强压 `0.2x` 发灰，且在艳丽模式下触发 `DisplayColorFixHook` 将 `ColorMode::NATIVE` 强切至暖白 `ColorMode::SRGB (0,1)` 造成整屏发黄。
+- **双层闭环根治**：
+  - **Layer A（`com.vivo.gallery` 进程源头拦截）**：在 `HdrBrightnessFixHook` 中精准拦截 `BitmapColorHelper.setHDRMode(Activity)` 与 `photoeditormodule.util.y.a(Activity, boolean)` 面向 `com.vivo.photoeditormodule.*` 编辑页的无条件 `COLOR_MODE_HDR` 设置，**100% 放行正常看图页 `com.android.gallery3d.app.Gallery`**，彻底消除假 HDR 图层（`mHdrLayerSize = -1.0`），同时根治修图时弹微信/QQ 小窗回复失焦爆亮发黄与退回原图延迟边界；
+  - **Layer B（`system_server` 零锁第二防线）**：通过 `DisplayContent.setFocusedApp` 零锁同步主屏焦点组件，即便用户取消勾选 `com.vivo.gallery` 作用域仍可精准豁免编辑页 `5.0x` 盲提亮兜底，并带退场宽限到期补偿自愈与息屏清零。
+- **全场景真机实测通过**：艳丽 / 标准 / 专业三色彩模式进出 `FilterShowActivity` 背光 0 波动（`dmesg` 0 次调节）、色温 0 跳变、HWC 保持开启；正常 Android 原生 5.0x UltraHDR Gainmap 照片与 10-bit HEVC BT.2020 PQ HDR10 视频实测满血提亮与 SDR 白点锚定零回归。
+
+### 保留项
+- 完整保留 `v2.9.7` 及以前全部功能与修复（桌面抽屉标题栏零重合、智能刷新率 `mode=1` 无 GameSDK 游戏 `144Hz` 放行、历史游戏 `120Hz` 隐藏锁自动升级、USB MTP 空文件夹根治与系统默认 USB 配置交还、原生 NTFS OTG、内置主屏原生杜比视界与 `dvs-aidl-service` 零崩溃补丁、WebUI 自选原厂机型伪装 `Lenovo TB710FU`、长时间休眠自动关蓝牙 & 唤醒秒开、`1×2`/`2×1` 大文件夹拖动缩放、原子工作台全场景质感模糊、息屏静音音轨看门狗、6 核 WALT SBT 避让 `cpu3`、可选原生省电 Offload 音频引擎、双击亮屏与磁吸皮套翻盖原生人脸解锁、直驱供电自定义电量阈值等）。
+
+---
 ## v2.9.7（内置 LSPosed v4.20 + 原生杜比 v1.6）
 
 ### 1. 桌面抽屉顶部标题与搜索栏重合修复
