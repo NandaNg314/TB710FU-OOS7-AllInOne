@@ -1,5 +1,23 @@
 > **【最终版·纯公益免费】**本移植包与模块永久免费，并非付费包，原包自带教程与一键刷入脚本。如果你是花钱获取的说明已被骗；如觉得好用想支持，欢迎向作者本人自愿赞赏，感谢支持！
 
+## v2.9.7（内置 LSPosed v4.20 + 原生杜比 v1.6）
+
+### 1. 桌面抽屉顶部标题与搜索栏重合修复
+- **根因定位**：TB710FU 屏幕为 `2000×3200 @ 400dpi`（`smallestScreenWidthDp = 800dp`），比原厂 13 寸供体 `sw826dp` 少 `26dp`，导致 `BBKLauncher2` 抽屉布局中 `tab_title` 的 `@dimen/drawer_tab_layout_height` 误命中折叠屏档位（`sw640dp-400dpi = 28dp / 70px`），远小于内部 `drawer_toolbar` 自身 `64dp (160px)` 高度，使「应用 | 原子组件」标题与下方「搜索应用」框重叠。
+- **零全局开销修复**：在 `LauncherAndThemeHook` 中新增 `hookDrawerLayoutOverlapFix`（受 `KsuEnv.isModuleActive()` 守卫），于 `DrawerContainerViewMain` / `DrawerContainerView` 生命周期节点精准将塌陷的 `tab_title` 高度恢复为原厂标准 `80dp (200px @ 400dpi)`；横屏（`3200×2000`）与竖屏（`2000×3200`）实测标题栏与搜索框完全分离、零重叠。
+
+### 2. 智能刷新率（`mode=1`）下无 GameSDK 游戏（如《王者荣耀》）高刷修复
+- **根因定位**：`GameWatch` 的 `e0.p.g0(p$b)` 在智能刷新率（`mode=1`）下查询 GameSDK 上报（`e0.b.Q(pid)`）失败且未命中特定机型 VGE 规则时，硬编码回落为 `60Hz` 并通过 `AppRequest (priority=80001, reason=setting:<pkg>)` 压制窗口高刷请求，导致《王者荣耀》等游戏在智能档卡死 `60Hz`。
+- **零副作用精准修复**：不触碰含 301 条强温控降帧规则的 `DPD2605` 配置表，在 `RefreshRateFixHook` 中 Hook `e0.p.g0(p$b)` 仅对智能档（`userMode == 1`）无 GameSDK 上报（`info.h == 1`）的回落 `60Hz` 场景放行物理 `144Hz`；完整保留 GameSDK 实时帧率上报（如《和平精英》）、游戏魔盒与系统固定档位（`60/90/120/144Hz`）、原厂黑名单（`e0.b.P == -1`）及用户自定义上限。实测《王者荣耀》智能档稳定运行在 `ActiveConfig fps=144`（`flags=0x602`），固定 `60Hz`/`144Hz` 档位严格服从设定。
+
+### 3. 自动升级历史遗留的游戏 120Hz 隐藏锁至 144Hz
+- **根因定位**：旧版本在 `/data/user_de/0/com.vivo.gamewatch/shared_prefs/user_manual_fps_set_prefs.xml` 中将游戏记录在 `key_prefs_set_pkg_state_high (120Hz)`，而系统「自定义应用刷新率」设置页刻意隐藏游戏列表，导致用户在开启全局 `144Hz` 时游戏仍被历史残留锁在 `120Hz` 且无法手动修改。
+- **无感自动迁移**：在 `RefreshRateFixHook` 中 Hook `e0.c0.d0()`，启动载入配置后自动识别隐藏游戏包（`k.d.y().L(pkg) == true`）中滞留 `120Hz` 的条目，将其升级至 `144Hz (ultra)` 并调用 `e0.c0.O0()` 落盘持久化，免去手动点「恢复默认」；实测仅迁移隐藏游戏（如 `com.tencent.tmgp.sgame`），普通可见应用（如 Chrome）的手选刷新率档位 100% 保留不动。
+
+### 保留项
+- 完整保留 `v2.9.6` 及以前全部功能与修复（USB MTP 空文件夹根治与系统默认 USB 配置交还、原生 NTFS OTG、内置主屏原生杜比视界与 `dvs-aidl-service` 零崩溃补丁、WebUI 自选原厂机型伪装 `Lenovo TB710FU`、长时间休眠自动关蓝牙 & 唤醒秒开、`1×2`/`2×1` 大文件夹拖动缩放、原子工作台全场景质感模糊、息屏静音音轨看门狗、6 核 WALT SBT 避让 `cpu3`、可选原生省电 Offload 音频引擎、双击亮屏与磁吸皮套翻盖原生人脸解锁、直驱供电自定义电量阈值等）。
+
+---
 ## v2.9.6（内置 LSPosed v4.19 + 原生杜比 v1.6）
 
 ### 1. USB MTP 连接电脑空文件夹 / 模式切换卡死根治
