@@ -1,5 +1,25 @@
 > **【最终版·纯公益免费】**本移植包与模块永久免费，并非付费包，原包自带教程与一键刷入脚本。如果你是花钱获取的说明已被骗；如觉得好用想支持，欢迎向作者本人自愿赞赏，感谢支持！
 
+## v2.9.9（内置 LSPosed v4.22 + 原生杜比 v1.6）
+
+### 1. 彻底消除 `/dev/__properties__/` 运行期属性空洞（`Property Modified` 清零）
+- **根因定位**：全量解析真机 526 个属性区内存 trie 树实锤，春秋检测器报出的 `Property Modified(17)` 全部源自本模块运行期脚本中的 `resetprop --delete`——包括 `post-fs-data.sh` 删除 `ro.surface_flinger.game_default_frame_rate_override` 留下的 `surfaceflinger_prop` 死区空洞（1 处），以及 `post-fs-data.sh` / `service.sh` 对未使用的 `ro.tb710.spoof.1..15` 槽位“先写空串新建节点再 `--delete`”留下的 `default_prop` 死区空洞（15 + 1 = 16 处）。
+- **零空洞根治**：
+  - 将 `post-fs-data.sh` 中的 `ro.surface_flinger.game_default_frame_rate_override` 清理改为原地 `resetprop -n ... ""`（反汇编 `SurfaceFlingerProperties.tryParseInteger("")` 与 `GameManagerService.onBootCompleted()` 实锤与 `--delete` 行为 100% 等价）；
+  - 将 `post-fs-data.sh`、`service.sh` 与 WebUI 中的 `ro.tb710.spoof.0..15` 清槽逻辑全部移除 `--delete`，未用槽位不再创建、仅当已有非空值时原地覆写 `""`。
+- **真机实测通过**：重启后全量扫描 `/dev/__properties__/` 528 个文件、2,833 条属性，**非标准空洞 = 0、孤儿节点 = 0、`ro.*` 异常 `serial` = 0**，春秋 Native check-Eros `Property Modified(17)` 实测彻底消失清零。
+
+### 2. 端到端解锁壁纸 Display P3 广色域预览、保存与桌面渲染（解决「标准 / 专业」模式壁纸偏灰）
+- **根因定位**：移植底包 `vivo_features.txt` 缺少 `vivo.hardware.color.management:version=2.0`，导致 `VivoColorManagerService.isWideColorGamutSupport()`、`WallpaperManager.mWcgEnabled`、`Bitmap.setWideColorGamut()` 与 `ViewRootImpl.mWideColorGamutSupport` 全链路返回 `false`；在「标准 / 专业」色彩管理模式下，`BBKTheme` 强制将 P3 广色域壁纸压成 sRGB 存盘，且桌面 `ImageWallpaper` 跳过 `lockHardwareWideColorGamutCanvas()`。
+- **外科手术级精准修复（不开启全局特性、零干扰硬件 DPU 色彩桥接）**：
+  - 在 `DisplayColorFixHook` 中按调用方 `appId` 严格收敛 `VivoColorManagerService.isWideColorGamutSupport()`，**仅对 `com.bbk.theme` 与 `com.android.systemui`/`com.vivo.systemuiplugin` 同 UID 返回 `true`**，彻底阻断对 `Settings (uid=1000)` 与 `BBKLauncher2` 图标重绘（`IconRedrawManger`）的外溢色偏；
+  - 在 `com.bbk.theme` 与 `com.android.systemui` 进程内同步放行 `FtFeature` 与 `QoSFeature` 的 `vivo.hardware.color.management:version=2.0` 以及 `WallpaperManager.shouldEnableWideColorGamut()`（校验当前屏幕支持宽色域）。
+- **真机实测通过**：默认「标准模式（SixZone `257,1`）」下，`ThemeEditerActivity` 与锁屏预览实测 `colorMode=COLOR_MODE_WIDE_COLOR_GAMUT`，SurfaceFlinger 自动切入 `ColorMode::DISPLAY_P3 (9) + renderIntent=257` 输出真 `DISPLAY_P3` 图层，退回桌面平滑回落；普通 sRGB 壁纸仍保持 sRGB 零过饱和（旧壁纸若已压成 sRGB，用 P3 原图重设一次即可生效）。
+
+### 保留项
+- 完整保留 `v2.9.8` 及以前全部功能与修复（相册编辑页 `FilterShowActivity` 误触发 HDR 发黄与背光飙升根治、桌面抽屉标题栏零重合、智能刷新率 `mode=1` 无 GameSDK 游戏 `144Hz` 放行、历史游戏 `120Hz` 隐藏锁自动升级、USB MTP 空文件夹根治、原生 NTFS U 盘 OTG、主屏原生杜比视界与优酷 4K 原厂机型伪装、长时间休眠自动关蓝牙、大文件夹拖动缩放、原子工作台质感模糊、6 核 WALT SBT 调度、原生杜比/省电 Offload 双音频引擎、双击亮屏与翻盖人脸解锁、直驱供电自定义阈值等）。
+
+---
 ## v2.9.8（内置 LSPosed v4.21 + 原生杜比 v1.6）
 
 ### 1. 根治相册编辑页（`FilterShowActivity`）整屏发黄与背光飙升至 4095
