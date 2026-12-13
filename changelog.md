@@ -1,5 +1,24 @@
 > **【最终版·纯公益免费】**本移植包与模块永久免费，并非付费包，原包自带教程与一键刷入脚本。如果你是花钱获取的说明已被骗；如觉得好用想支持，欢迎向作者本人自愿赞赏，感谢支持！
 
+## v3.0.0（内置 LSPosed v4.23 + 原生杜比 v1.6）
+
+### 1. 修复新刷入用户更新模块后 Vector 正式版（3080）打不开、弹「错误报告」窗口
+- **根因定位**：`v2.9.9` 及之前版本 `post-fs-data.sh` 对 `/data/adb/modules/zygisk_vector/manager.apk` 强设自定义标签 `u:object_r:xposed_file:s0`。若设备内核/Root 管理器未加载 `xposed_file` 类型，内核会将其识别为 `unlabeled`，导致寄生宿主 `com.android.shell` 通过 Binder 读取被 SELinux 拒绝并退回显示系统「错误报告」弹窗。
+- **彻底修复（无需升级 Canary，兼容正式版 Vector 3080 与新老用户）**：
+  - 将 `post-fs-data.sh` 与 `customize.sh` 中对 `zygisk_vector/manager.apk` 的 SELinux 标签统一改为 Android 平台原生内置类型 `u:object_r:system_file:s0`（对齐 Vector 上游 PR `#949` 设计，所有内核 100% 识别且同时兼容 `shell` 寄生与独立管理器自更新）；
+  - 刷入时 `customize.sh` 立即同步修复 `/data/adb/modules/zygisk_vector` 与 `/data/adb/modules_update/zygisk_vector` 下的 `manager.apk` 与 `framework/`，老用户覆盖升级零影响、新刷入用户开箱即用。
+
+### 2. 根治 OriginOS 7 分屏顶部菜单（`[分屏 | 小窗 | 工作台]`）孤儿悬浮窗卡死左上角
+- **根因定位**：反汇编 `/system/framework/com.android.wm.shell.jar` 实锤，系统原生 `SplitListPopMenuManager.isPopMenuVisible()` 依赖异步的 `mListPopMenu.isAttachedToWindow()`；在 `WindowManager.addView()` 至首次 `performTraversals()` 异步窗口期内若发生主线程卡顿或快速连点，`hideListPopMenuWithAnim()` 与 `initListPopMenuView()` 均误判未显示并重新 `inflate` 覆盖 `mListPopMenu` 单例引用，导致旧 `Split ListPopMenu (type=2106)` 永久丢失引用成为孤儿悬浮窗钉死左上角且抢占输入法焦点，只能靠重启恢复。
+- **精准根治（`SplitPopMenuFixHook`）**：
+  - 补齐 `addView` 至首次 `performTraversals` 异步空窗期内的 `isPopMenuVisible()` 判定；
+  - 在 `initListPopMenuView()` 覆写引用及 `realShowPop` / `updateListPopMenu` / `updatePopMenuForFullScreen` 添加窗口前强制清理已挂载旧实例，并在关闭与 `onViewDetachedFromWindow` 时同步摘除追踪、兜底 `IllegalArgumentException` 防 `SystemUI` 崩溃。
+- **真机实测通过**：正式版 Vector 3080（`manager.apk` 为 `system_file`）正常打开零 AVC 拒绝；分屏顶部菜单单击正常开关、并发 5/6 连击压测 0 孤儿、0 叠加、0 崩溃。
+
+### 保留项
+- 完整保留 `v2.9.9` 及以前全部功能与修复（`/dev/__properties__/` 零属性区空洞 `Property Modified` 清零、端到端壁纸 Display P3 广色域、相册编辑页 `FilterShowActivity` 误触发 HDR 发黄根治、桌面抽屉标题栏零重合、智能刷新率 `mode=1` 无 GameSDK 游戏 `144Hz` 放行、USB MTP 空文件夹根治、原生 NTFS U 盘 OTG、主屏原生杜比视界与优酷 4K 原厂机型伪装、长时间休眠自动关蓝牙、大文件夹拖动缩放、原子工作台质感模糊、6 核 WALT SBT 调度、原生杜比/省电 Offload 双音频引擎、双击亮屏与翻盖人脸解锁、直驱供电自定义阈值等）。
+
+---
 ## v2.9.9（内置 LSPosed v4.22 + 原生杜比 v1.6）
 
 ### 1. 彻底消除 `/dev/__properties__/` 运行期属性空洞（`Property Modified` 清零）
