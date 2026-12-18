@@ -1,5 +1,29 @@
 > **【最终版·纯公益免费】**本移植包与模块永久免费，并非付费包，原包自带教程与一键刷入脚本。如果你是花钱获取的说明已被骗；如觉得好用想支持，欢迎向作者本人自愿赞赏，感谢支持！
 
+## v3.0.1（最终收官封箱版 · 内置 LSPosed v4.24 + 原生杜比 v1.6）
+
+> 本版本已完成四维源码与真机端到端全量审计回归，作为 `tb710_oos7_hwfix` 主线工程**最终收官版**正式封箱归档，不再继续迭代。
+
+### 1. 根治下拉状态栏变淡与切换动态锁屏/壁纸后桌面永久灰蒙蒙
+- **根因定位**：反汇编联想硬件 `libstcMotoColor.so`、QDCM 校准文件与 `SystemUI`/`BBKTheme` 实锤，默认「标准 (`mode=0`)」模式通过 `V0_SRGB` 透传全色域面板 + SixZone 呈现鲜艳观感；`v2.9.9` 为 `SystemUI` / `BBKTheme` 放行壁纸 Display P3 后，下拉 `NotificationShade` 或切换动态锁屏/壁纸触发 `ImageWallpaper` 提交 `DISPLAY_P3` 图层，迫使 SurfaceFlinger 切至 `DISPLAY_P3 (9)` 并由 HWC 对所有 sRGB 桌面图标做 `3×3` 色域压缩瞬间发灰，且 AOSP `Surface.lockHardwareCanvas()` 存在单向粘滞导致改回原图仍永久变灰。
+- **彻底修复与自动恢复**：精准回滚 `v2.9.9` 壁纸 P3 放行（完整保留硬件 QDCM 三档色彩模式与全部 HDR / 杜比视界能力）；已变淡设备升级重启一次后，原厂 `ImageWallpaper` 与 `NotificationShade` 自动重压回纯 `V0_SRGB`，**无需重设壁纸即可 100% 恢复鲜艳观感**。
+
+### 2. 修复「精美 / 简约 / 质感」4 格图标圆角最左「矩形」与第 3 格一致
+- **根因定位**：原厂 `style/1/2/7` 4 档圆角蒙版完好，但主线此前仅在 `v9.h.Y1` 放行 `j5.b.c()`，漏放行核心圆角适配器 `o3.b0` (`IconCornerAdapter`)，导致最左「矩形」格被错写成脏值 `0`（应为 `4`）并塌缩至旧 2 档 `0.40f` 裁切比（小组件圆角同时锁死 `72px` 与第 3 格一致）。
+- **彻底修复与脏值自愈**：在 `LauncherAndThemeHook` 中通过引用计数精准放行 `o3.b0` 构造与 7 处渲染调用方（严避 `SystemStyleSettingsPreference` 与设置搜索索引），并内置 `v9.h.z()` / `LauncherEnvironmentManagerMain.Va()` 历史脏值 `0 -> 4` 自动自愈；真机实测 4 格滑块精确写入 **`4 (小组件 30px) / 1 (54px) / 2 (72px) / 3 (72px)`**，最左真矩形与第 3 格大圆角泾渭分明。
+
+### 3. 解锁全部应用桌面长按支持「关闭 / 开启角标」（彻底干掉抖音等小红点）
+- **根因定位**：受双重门禁限制——`system_server` `VivoPreferencesHelperImpl.supportBadge(pkg)` 仅放行 66 包硬编码白名单与声明 `BADGE_ICON` 权限的应用，同时 `BBKLauncher2` `CustomDeepShortcutView.B` 尾部被 `CustomDeepShortcutViewMain.f = 3` 硬裁切，导致抖音等带「原子组件」的应用把第 4 项「关闭角标」直接砍掉。
+- **彻底修复**：在 `system_server` 放行 `supportBadge(pkg) -> true`（国行默认 `DEFAULT_SHOW_BADGE=false`，未开角标的第三方应用绝不会凭空冒红点），并在 `CustomDeepShortcutView.B` 作用域内放宽上限 `3 -> 8`；真机实测抖音与任意非白名单第三方应用长按均完整显示「关闭/开启角标」，不挤掉任何已有快捷项且与系统通知设置双向同步。
+
+### 4. 待机耗电底层深度治理与卸载洁净补全
+- **根治底层偷电服务**：开机（`service.sh` 早/晚双阶段）与刷入期（`customize.sh`）立即停用 24 小时狂写 392 MB Wi-Fi 固件诊断日志的联想底层服务 `vendor.cnss_diag` 与每秒死循环撞 SELinux AVC 刷屏的移植残留 `roundphone`，并清理 `/data/vendor/wifi/wlan_logs/*.txt`。
+- **补齐息屏后台回收**：修复 `BypassAndPerfHook` `RMAms.killProcess` 漏判 `!isScreenOffSustained()` 的疏漏（息屏满 3 分钟后把第三方滞留后台的回收权还给系统 RMS，亮屏多任务保活零损失），并移除冗余的 `com.tb710.aiofix` Doze 白名单；`uninstall.sh` 顺手补齐清理 `tb710_display_color_mode` / `tb710_lid_mode` / `tb710_force_landscape_pkgs`。
+
+### 保留项
+- 完整保留 `v3.0.0` 及以前全部核心修复与优化（正式版 Vector 3080 `manager.apk` 原生 `system_file` 标签修复、分屏顶部弹窗 `SplitListPopMenu` 孤儿悬浮窗根治、`/dev/__properties__/` 零属性区空洞、相册编辑 HDR 防发黄、桌面抽屉标题防重合、智能刷新率无 GameSDK 游戏 144Hz 放行、USB MTP 根治、原生 NTFS U 盘 OTG、主屏原生杜比视界与原厂机型伪装、休眠自动关蓝牙、大文件夹拖动缩放、原子工作台质感模糊、6 核 WALT 调度、原生杜比/省电 Offload 双引擎、双击亮屏与翻盖人脸解锁、直驱供电自定义阈值等）。
+
+---
 ## v3.0.0（内置 LSPosed v4.23 + 原生杜比 v1.6）
 
 ### 1. 修复新刷入用户更新模块后 Vector 正式版（3080）打不开、弹「错误报告」窗口
