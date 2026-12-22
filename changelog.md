@@ -1,5 +1,19 @@
 > **【纯公益免费】**本移植包与模块永久免费，并非付费包，原包自带教程与一键刷入脚本。如果你是花钱获取的说明已被骗；如觉得好用想支持，欢迎向作者本人自愿赞赏，感谢支持！
 
+## v3.0.3（内置 LSPosed v4.26 + 原生杜比 v1.6）
+
+### 1. 修复 `v3.0.2` 息屏空载 P2P 守卫 `baseRx=-1` 无法拆组问题
+- **根因定位**：`com.vivo.connbase` 运行于 `u:r:platform_app_36:s0:c512,c768` 沙箱域，直接读取 `/sys/class/net/p2p0/statistics/{rx_bytes,tx_bytes}`（`u:object_r:sysfs_net:s0`）被 SELinux 拒绝，导致 `baseRx=-1, baseTx=-1` 触发保守 `stat_unavailable_defer`，整晚每 10 分钟重复顺延却未能拆除空载 `p2p0`（WCN7850 仍被 `sap_prevent_runtime_pm_lock` 锁死）。
+- **彻底修复（`CommShareStabilityHook` v4.26）**：
+  - 将 `p2p0` 流量统计改为三级通道：优先调用 Android 官方 Binder API **`TrafficStats.getRxBytes("p2p0")` / `TrafficStats.getTxBytes("p2p0")`**（`connbase` 原生持有 `READ_NETWORK_USAGE_HISTORY`，零 SELinux 阻碍），次选 `/proc/net/dev`，最后 `sysfs` 兜底；
+  - 彻底根除 `stat_unavailable_defer` 无限 10 分钟唤醒循环：统计通道全部不可用时最多重试 1 次，之后回退检查 `TransferUseCase.isSocketBusy()`，空闲即在 15 秒二次确认后优雅拆组；
+  - 严守通信共享零影响红线：亮屏、`vcmsnet00/10` 活跃或 `p2p0` 流量 `> 64 KB / 10 min` 一律不拆。
+- **真机实测通过**：`HA2E4G21`（`p2p0 UP` 带 `192.168.49.1/24`）实测息屏立即记录真实计数 `Armed 10m standby P2P check (ACTION_SCREEN_OFF, baseRx=1838420352, baseTx=30655631)`，亮屏立刻 `Cancelled standby P2P check (screen on / destroy)`，`alarm` 精确取消、零报错。
+
+### 保留项
+- 完整保留 `v3.0.2` 及以前全部核心修复（低电量原厂 30 秒倒计时关机修复、默认标准模式色彩防发灰、4 档圆角滑块修复、全应用长按角标开关、停用 `cnss_diag`/`roundphone`、分屏顶部弹窗防泄露、Vector 3080 `system_file` 标签修复、零属性区空洞、智能刷新率 144Hz、USB MTP 根治、原生 NTFS OTG、主屏杜比视界与直驱供电自定义阈值等）。
+
+---
 ## v3.0.2（内置 LSPosed v4.25 + 原生杜比 v1.6）
 
 ### 1. 恢复低电量原厂 30 秒倒计时关机弹窗
