@@ -1,3 +1,10 @@
+## v3.0.4 (2026-12-22) · `vc=314` / `AioFix v4.27 vc=68`
+
+- **息屏空载 5GHz Wi-Fi P2P 守卫 Deep Doze 加固**（`CommShareStabilityHook`）：改走两段式 `AlarmManager`（`tb710_p2p_standby` + `tb710_p2p_standby_confirm`）配合短时非引用计数 `PARTIAL_WAKE_LOCK`（`TB710:P2pStandbyGuard`），彻底消除深度休眠下 `Handler.postDelayed` 走 `uptimeMillis()` 停表挂起风险，保留通信共享正常连接与亮屏即恢复。
+- **暗光人脸补光窗口竞态卡白屏修复**（新增 `FaceFillLightFixHook`）：接管 `FaceHalBridge` 的 `showFillLightOverlay(int)` / `hideFillLightOverlay()` 与 `stopAuthentication(boolean, boolean)`，消除快速取消解锁时的竞态短路，增加单调代际号 `sFillGen` 与 6 秒硬上限自动隐藏兜底。
+- **桌面与设置横屏流畅度优化**（`sm8650q_sched.sh` / `tb710_perf_apply.sh`）：将 GPU `default_pwrlevel` 由 `11`（231 MHz）调至 `8`（422 MHz，省电档为 `10` / 310 MHz），`min_pwrlevel=11`、`ifpc=1`、`idle_timer=64` 不变以维持完整 IFPC 断电休眠；Gold-A `input_boost_freq` 温和抬升为 `1459200 1497600 0 0 0 0`（`150ms`，Prime 核为 `0`）。
+- **低电量 30 秒倒计时复检兜底**（`LowBatteryShutdownHook`）：`handleScheduledRecheck()` 在 sysfs 不可读时自动回退读取 `BatteryService.mHealthInfo`。
+
 > **【纯公益免费】**本移植包与模块永久免费，并非付费包，原包自带教程与一键刷入脚本。如果你是花钱获取的说明已被骗；如觉得好用想支持，欢迎向作者本人自愿赞赏，感谢支持！
 
 ## v3.0.3（内置 LSPosed v4.26 + 原生杜比 v1.6）
