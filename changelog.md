@@ -1,3 +1,8 @@
+## v3.0.5 (2026-12-23) · `vc=315` / `AioFix v4.28 vc=69`
+
+- **应用单独投屏解除白名单限制**（新增 `CastUnlockHook`）：仅作用于 `com.vivo.upnpserver`，精准放行 3 个 `SystemConfigAppWhiteManage` 副本的 `isOpenBackgroundScreenApp` / `getSupportAppScreen` / `isExitBackgroundScreenApp` / `isMultipleWindowApp` / `isBackgroundScreenRelyApp`（严格校验非空包名；未误改 `isMusicApp`，避免普通视频/浏览器走错音乐息屏投屏分支）。
+- **强制横屏支持「竖握时随设备方向旋转」**（`ForceLandAndRotationHook` + WebUI 开关）：WebUI「应用适配 → 强制横屏」新增实时开关 `竖握时允许随设备方向旋转`（默认关闭，保持原有锁定横屏体验）。开启后切换为 `SCREEN_ORIENTATION_FULL_USER` + `ORIENTATION_UNDEFINED`，横拿全屏横屏、竖拿自动切换全屏竖屏，遵循系统自动旋转开关且仍破除平行视界窄栏与黑边；竖屏握持态自动跳过横屏相机旋转补偿，防止扫一扫反歪 90°。
+
 ## v3.0.4 (2026-12-22) · `vc=314` / `AioFix v4.27 vc=68`
 
 - **息屏空载 5GHz Wi-Fi P2P 守卫 Deep Doze 加固**（`CommShareStabilityHook`）：改走两段式 `AlarmManager`（`tb710_p2p_standby` + `tb710_p2p_standby_confirm`）配合短时非引用计数 `PARTIAL_WAKE_LOCK`（`TB710:P2pStandbyGuard`），彻底消除深度休眠下 `Handler.postDelayed` 走 `uptimeMillis()` 停表挂起风险，保留通信共享正常连接与亮屏即恢复。
