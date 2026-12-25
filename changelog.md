@@ -1,3 +1,9 @@
+## v3.0.6 (2026-12-26) · `vc=316` / `AioFix v4.28 vc=69`
+
+- **修复「远控 PC」每次开机被自动禁用的问题**：此前 `service.sh` 的 `_dead_pkg` 列表误将 vivo「远控 PC」（`com.vivo.remotecontrol`）当作手机红外遥控器禁用。现已将其移出（改为禁用真正无硬件的红外遥控 `com.vivo.smartremote`），并在 `customize.sh` 与 `service.sh` 新增一次性自动恢复逻辑（带标记文件 `/data/adb/.tb710_remotecontrol_healed_v1`，刷完/首次开机自动 `pm enable`，后续不再干预用户手动选择）；`uninstall.sh` 同步补充卸载清理与恢复。
+- `TB710FU_OOS7_AllInOne` 保持 `v4.28 (vc=69)`、`DolbyAtmos` 保持 `v1.6 (vc=16)`，其余功能与 `v3.0.5` 完全一致。
+- 注：本版本为离线构建，已通过全部静态门禁、`bash -n`、纯 LF、ZIP CRC 与 `v3.0.5 → v3.0.6` 逐行 diff 校验（待连机实测）。
+
 ## v3.0.5 (2026-12-23) · `vc=315` / `AioFix v4.28 vc=69`
 
 - **应用单独投屏解除白名单限制**（新增 `CastUnlockHook`）：仅作用于 `com.vivo.upnpserver`，精准放行 3 个 `SystemConfigAppWhiteManage` 副本的 `isOpenBackgroundScreenApp` / `getSupportAppScreen` / `isExitBackgroundScreenApp` / `isMultipleWindowApp` / `isBackgroundScreenRelyApp`（严格校验非空包名；未误改 `isMusicApp`，避免普通视频/浏览器走错音乐息屏投屏分支）。
