@@ -1,3 +1,12 @@
+## v3.0.7 (2026-12-28) · `vc=317` / `AioFix v4.29 vc=70`
+
+- **全链路后台内存留存与抗杀优化（100% 适配原厂 GKI 内核）**：
+  - **LMKD / VM 分档调优**：精细化 8GB 与 12GB/16GB 双档 LMKD 阈值（`psi_partial_stall_ms`、`swap_util_max=85`、`kill_heaviest_task`、`kill_timeout_ms`）；开机与 `post_boot` 后双重断言运存自适应 VM（8GB `swappiness=100` / `watermark_scale_factor=50`，12GB+ `80` / `45`）；8GB 延迟 AOT `speed` 编译门槛抬升至 `MemAvailable > 1.6GB`。
+  - **NRMS 后台留存与误杀边界修复**：修复 `RamRetentionHook` 失效路径与规则冲突，按 ZRAM 总量比例自适应（兼容 `0/2/4/6/8/12/16GB`），NRMS 最低保护水位由 `minAdj=501` 调优至 `550`；`CommShareStabilityHook` 将静态 `oom_score_adj=-500` 收敛至核心 4 进程（`vdfs`/`linkservice`/`connbase`/`vmdri`）并移除 AMS 锁内网络枚举；`ConfigStoreStub`/`StubMain` 改用 `pgrep -f` + `/proc/*/cmdline` 精准匹配写入 `-900`；`RecentsRamOverlayHook` 修复最近任务可用内存胶囊偶发漏刷，WebUI 同步更新说明。
+- **「远控 PC」（`com.vivo.remotecontrol`）验证型一次性自愈升级**：标记升级为 `/data/adb/.tb710_remotecontrol_healed_v2`（同时清理旧 `v1`），仅在 `pm enable --user 0 com.vivo.remotecontrol` 成功且确认不再处于 disabled 状态后才落盘标记，彻底兜底曾升过 `v3.0.6` 却未自动恢复的设备。
+- **真机 `HA2E4G21` A/B 实测**：12 款重型应用轮开后存活 `6/12 → 10/12`，叠加《王者荣耀》重压后存活 `2/12 → 6/12`（桌面零被杀、`oom_kill = 0`），`lmk_kills` 下降 `87.5% ~ 90.7%`，`pgsteal_direct` / `allocstall_movable` / `PSI some & full` 均下降约 `48% ~ 56%`。注：末尾 `v2` 远控自愈标记与 `pgrep -f` 两处小 shell 补修已过全部静态门禁与 `bash -n`。
+- `DolbyAtmos` 保持 `v1.6 (vc=16)`。
+
 ## v3.0.6 (2026-12-26) · `vc=316` / `AioFix v4.28 vc=69`
 
 - **修复「远控 PC」每次开机被自动禁用的问题**：此前 `service.sh` 的 `_dead_pkg` 列表误将 vivo「远控 PC」（`com.vivo.remotecontrol`）当作手机红外遥控器禁用。现已将其移出（改为禁用真正无硬件的红外遥控 `com.vivo.smartremote`），并在 `customize.sh` 与 `service.sh` 新增一次性自动恢复逻辑（带标记文件 `/data/adb/.tb710_remotecontrol_healed_v1`，刷完/首次开机自动 `pm enable`，后续不再干预用户手动选择）；`uninstall.sh` 同步补充卸载清理与恢复。
