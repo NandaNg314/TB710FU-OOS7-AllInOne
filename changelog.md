@@ -1,3 +1,12 @@
+## v3.0.8 (2026-12-29) · `vc=318` / `AioFix v4.30 vc=71`
+
+- **禁用包/组件改为全用户生效 + 修复原子隐私空间（`user 666`）异常**：
+  - **动态全用户幂等禁用（`service.sh` / `customize.sh`）**：修复此前硬编码 `--user 0` 以及 `VivoAlgoServiceContentProvider` 漏写 `--user` 导致 `user 666`（原子隐私空间 XSpace）等非主用户未禁用的问题；现动态枚举全部用户（主用户 `0` / 隐私空间 `666` / 应用分身 `999` / 访客等），精确整行匹配幂等禁用 `VivoAlgoServiceContentProvider`（保留 `Vivo3rdAlgoService` 其余合法 JNI 库）与 9 个无用/崩溃硬件包，零脏记录，热刷即时生效。
+  - **新建隐私空间/多用户免重启自动同步（`BypassAndPerfHook` v4.30）**：在 `system_server` 新增零轮询事件驱动监听 `USER_ADDED` / `PROFILE_ADDED` / `USER_STARTED`，通过 `IPackageManager` 自动同步新用户禁用状态。
+  - **全用户自愈与对称卸载恢复**：`com.vivo.remotecontrol`（远控 PC）、`com.vivo.card`、`com.vivo.cardstore` 自愈保护与 `uninstall.sh` 恢复逻辑同步覆盖全用户。
+- **真机 `HA2E4G21` 验收**：热刷与冷启动双验收通过，`User 0` / `User 666` 均持久化禁用 `VivoAlgoServiceContentProvider` 与 `com.android.camera`，零脏记录、核心回归零异常。
+- `DolbyAtmos` 保持 `v1.6 (vc=16)`。
+
 ## v3.0.7 (2026-12-28) · `vc=317` / `AioFix v4.29 vc=70`
 
 - **全链路后台内存留存与抗杀优化（100% 适配原厂 GKI 内核）**：
