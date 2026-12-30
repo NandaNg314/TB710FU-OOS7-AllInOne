@@ -1,3 +1,12 @@
+## v3.0.9 (2026-12-30) · `vc=319` / `AioFix v4.31 vc=72`
+
+- **根治插电息屏偶发自动重启（`reboot,vold-failed`）**：
+  - **根因**：i管家（`com.iqoo.secure`）在凌晨 `00:00~06:00` 息屏后台空间扫描窗口内反射调用 `StorageManager.getDuInfo` → `IVold.getDuInfo`；`vold` `GetDuInfo`（`0x074900`）以 `ec=nullptr` 访问 `/data/vivo-common/du_check/stopdu`，因联想原厂 `vendor_sepolicy` 缺失 `vold → vivo_data_file` 权限返回 `EACCES (13)`，触发 `libc++` 抛 `filesystem_error` + `vold` `-fno-exceptions` `SIGABRT` 重启（原厂 GKI 与自编 GKI 内核均受影响）。
+  - **Layer 1（`sepolicy.rule`）**：补齐 `vold → vivo_data_file` 的 `dir` / `file` / `lnk_file` 权限，并按 `ksud sepolicy` 解析上限拆分为每行 `≤ 10` 权限（共 5 行），构建门禁同步新增 `≤ 128B` / `≤ 10` 权限检查。
+  - **Layer 2（A 层常驻护盾 `VoldStabilityFixHook` v4.31）**：不依赖 KSU 模块激活状态（卸载模块后仍独立防重启），安全拦截 `StorageManagerService.getDuInfo`（严格保留 `enforceIsecure()` 与 `WRITE_SECURE_SETTINGS` 校验并透传 `SecurityException`，空结果安全回调 `returnDuData(new String[0])`）与 `stopDuInfo()`，并对 `VivoStorageMgrServiceImpl.BinderService_fixupDir` 增加 O(1) 可读性与路径段防穿越预检（正常路径原样放行给原方法做签名校验）。
+- **真机 `HA2E4G21` 验收与红队复审**：`ksud sepolicy check rc=0`，内核 `/sys/fs/selinux/access` 实时生效（`dir` 16/16、`file` 14/14、`lnk_file` 10/10）；`[TB710-VoldFix] Hooked StorageManagerService getDuInfo=1 stopDuInfo=1` 与 `BinderService_fixupDir=1`；i管家前台空间清理、投递原生 `auto_scan` Intent 与多用户（`User 0` / `User 666`）回归均通过，`vold` 全程零重启零 AVC；独立红队复审给出 `GO`（0 P0 / 0 P1）。
+- `DolbyAtmos` 保持 `v1.6 (vc=16)`。
+
 ## v3.0.8 (2026-12-29) · `vc=318` / `AioFix v4.30 vc=71`
 
 - **禁用包/组件改为全用户生效 + 修复原子隐私空间（`user 666`）异常**：
